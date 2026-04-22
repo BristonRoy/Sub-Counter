@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>DummyDIY Counter</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=swap" rel="stylesheet"> 
+
+<style>
+    body {
+        margin: 0;
+        background: #000;
+        color: #FFD100;
+        height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        overflow: hidden;
+    }
+
+    /* subtle burn-in protection movement */
+    @keyframes drift {
+        0%   { transform: translate(0px, 0px); }
+        25%  { transform: translate(1px, -1px); }
+        50%  { transform: translate(-1px, 1px); }
+        75%  { transform: translate(1px, 1px); }
+        100% { transform: translate(0px, 0px); }
+    }
+
+    /* LED flicker */
+    @keyframes flicker {
+        0% { opacity: 1; }
+        50% { opacity: 0.97; }
+        100% { opacity: 1; }
+    }
+
+    #container {
+        display: flex;
+        align-items: center;
+        gap: 40px;
+        animation: drift 90s infinite linear, flicker 6s infinite;
+    }
+
+    #logo {
+        height: 12vw;
+        width: auto;
+        object-fit: contain;
+        filter: drop-shadow(0 0 18px rgba(255, 209, 0, 0.7));
+        transform: translateY(2px);
+    }
+
+    #counter {
+    font-family: 'Permanent Marker', cursive;
+    font-size: 11vw;
+    letter-spacing: 2px;
+    color: #FFD100;
+
+    /* marker ink effect */
+    text-shadow:
+        1px 1px 0px rgba(0,0,0,0.4),
+        2px 2px 0px rgba(0,0,0,0.25),
+        0 0 10px rgba(255, 209, 0, 0.2);
+
+    transform: rotate(-1deg); /* slight human imperfection */
+}
+
+@keyframes markerJitter {
+    0%   { transform: rotate(-1deg) translate(0px, 0px); }
+    25%  { transform: rotate(-0.8deg) translate(1px, -1px); }
+    50%  { transform: rotate(-1.2deg) translate(-1px, 1px); }
+    75%  { transform: rotate(-1deg) translate(1px, 0px); }
+    100% { transform: rotate(-1deg) translate(0px, 0px); }
+}
+
+#counter {
+    animation: markerJitter 6s infinite ease-in-out;
+}
+
+    /* glow pulse on update */
+    @keyframes pulseGlow {
+        0% { text-shadow: 0 0 10px rgba(255,209,0,0.3); }
+        50% { text-shadow: 0 0 35px rgba(255,209,0,0.9); }
+        100% { text-shadow: 0 0 25px rgba(255,209,0,0.6); }
+    }
+
+    .pulse {
+        animation: pulseGlow 0.6s ease;
+    }
+</style>
+</head>
+<body>
+
+<div id="container">
+    <img id="logo" src="https://i.imgur.com/2T1mhJm.png">
+    <div id="counter">Loading...</div>
+</div>
+
+<script>
+const API_KEY = "AIzaSyCxPlaHdc-hZ2-Fa6ao5R6v8ZfX7XEb3-A";
+const CHANNEL_ID = "UCYu6aXKozINrKg6XzKi476A";
+
+let lastValue = null;
+
+async function getSubs() {
+    try {
+        const res = await fetch(
+            `https://www.googleapis.com/youtube/v3/channels?part=statistics&id=${CHANNEL_ID}&key=${API_KEY}`
+        );
+
+        const data = await res.json();
+
+        const count = data?.items?.[0]?.statistics?.subscriberCount;
+
+        if (!count) {
+            document.getElementById("counter").innerText = "—";
+            return;
+        }
+
+        updateCounter(parseInt(count));
+
+    } catch (err) {
+        console.log(err);
+        document.getElementById("counter").innerText = "—";
+    }
+}
+
+function updateCounter(newVal) {
+    const el = document.getElementById("counter");
+
+    if (lastValue === null) {
+        el.innerText = newVal.toLocaleString();
+        lastValue = newVal;
+        return;
+    }
+
+    animateTick(lastValue, newVal);
+    lastValue = newVal;
+}
+
+/* smooth tick animation + glow pulse */
+function animateTick(start, end) {
+    const el = document.getElementById("counter");
+
+    el.classList.remove("pulse");
+    void el.offsetWidth;
+    el.classList.add("pulse");
+
+    const duration = 500;
+    let startTime = null;
+
+    function step(ts) {
+        if (!startTime) startTime = ts;
+        const p = Math.min((ts - startTime) / duration, 1);
+        const val = Math.floor(start + (end - start) * p);
+        el.innerText = val.toLocaleString();
+
+        if (p < 1) requestAnimationFrame(step);
+    }
+
+    requestAnimationFrame(step);
+}
+
+getSubs();
+setInterval(getSubs, 10000);
+</script>
+
+</body>
+</html>
